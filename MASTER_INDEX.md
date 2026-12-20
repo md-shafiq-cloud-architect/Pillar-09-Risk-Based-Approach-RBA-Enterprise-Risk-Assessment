@@ -47,3 +47,18 @@
 | Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_13_supervisory_frequency_cycle_scheduler.py` | `[4]` | Risk-Based Supervisory Examination Cycle Scheduler (US FBA / UK FCA SAMLP / AUSTRAC) |
 | Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_14_bafin_full_size_6month_audit_trigger.py` | `[4]` | BaFin Full-Size 6-Month New Customer File Audit Escalation Trigger (Annex 1 Page 40) |
 | Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_15_basel_core_principles_2024_bcp29_gate.py` | `[5]` | Basel Core Principles (BCBS April 2024 Revision — BCP 29 Abuse of Financial Services) Gate |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_01_mandatory_written_risk_assessment_lock.py` | `[1]` | Mandatory Written BSA/AML Risk Assessment & Board Governance Lock (31 CFR 1020.210) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_02_fincen_national_aml_priorities_aligner.py` | `[1]` | FinCEN National AML/CFT Priorities Alignment Engine (AMLA 2020 / 31 CFR 1020.210) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_03_three_risk_category_identifier.py` | `[1]` | Step 1 Specific Risk Category Identification (Products, Customers, Geographies) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_04_cascading_control_failure_detector.py` | `[1]` | Risk Identification Blindspot & Cascading Control Weakness Detector (FFIEC Page 1) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_05_wire_transfer_customer_vs_noncustomer_analyzer.py` | `[1]` | Step 2 Qualitative Wire Transfer Analyzer (Regular Customers vs Noncustomers - Page 2) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_06_product_launch_ma_risk_refresh_trigger.py` | `[1]` | Event-Driven Risk Assessment Refresh Trigger (New Products & M&A - Page 2) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_07_appendix_j_quantity_of_risk_matrix.py` | `[1]` | FFIEC Appendix J Quantity of Risk Matrix Evaluator (Low, Moderate, High - Page 3) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_08_examiner_independent_risk_reconstruction.py` | `[1]` | FFIEC Examiner Independent Risk Assessment Reconstruction Fallback (Page 3) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_09_appendix_i_compliance_program_linker.py` | `[1]` | FFIEC Appendix I Risk Assessment Link to BSA/AML Compliance Program Controls (Page 3) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_10_risk_driven_monitoring_threshold_tuner.py` | `[1]` | Risk-Driven Transaction Monitoring Threshold & Cadence Tuner (FFIEC Page 3) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_11_risk_aligned_independent_testing_scope.py` | `[1]` | Risk-Aligned Independent BSA/AML Audit Scope & Frequency Lock (FFIEC Page 3) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_12_high_risk_geography_corridor_scorer.py` | `[1]` | High-Risk Geographic Location & Cross-Border Corridor Volume Analyzer (Pages 1-2) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_13_board_risk_assessment_communication_audit.py` | `[1]` | Board, Senior Management & Appropriate Personnel Risk Assessment Communication Lock |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_14_consolidated_enterprise_group_risk_rollup.py` | `[1]` | Consolidated Enterprise-Wide BSA/AML Risk Assessment Roll-Up Engine (FFIEC Page 4) |
+| Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_15_subsidiary_cross_entity_risk_contagion_guard.py` | `[1]` | Subsidiary Cross-Entity ML/TF Risk Contagion & Shared Customer Exposure Guard (Page 4) |
