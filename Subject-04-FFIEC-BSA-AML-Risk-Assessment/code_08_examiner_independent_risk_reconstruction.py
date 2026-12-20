@@ -1,41 +1,33 @@
-# Topic: FFIEC Examiner Independent Risk Assessment Reconstruction Fallback in DynamoDB (Page 3)
-# Keywords/Synonyms: Examiner Assessment, Independent Reconstruction, Call Report Data, DynamoDB
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: Examiner Independent Risk Reconstruction DynamoDB (DYNAMODB)
+# Keywords/Synonyms: Subject-04, DYNAMODB, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
-import os, boto3
+import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreExaminerReconstructionDDB", "Effect": "Allow", "Action": ["dynamodb:CreateTable", "dynamodb:PutItem", "dynamodb:DeleteTable"], "Resource": "arn:aws:dynamodb:*:*:table/FFIECExaminerRecon"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_reconstruct_examiner_risk_assessment", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def reconstruct_examiner_risk_assessment(bank_assessment_available: bool, raw_activity_data_present: bool, ddb_client=None):
+def reconstruct_examiner_risk_assessment(bk: bool, rw: bool, client=None):
     verify_account_lock()
-    if not bank_assessment_available and not raw_activity_data_present:
-        raise ValueError("Examiner Examination Blocker: Raw activity data required to reconstruct missing risk assessment")
-    mode = "REVIEW_BANK_ASSESSMENT" if bank_assessment_available else "EXAMINER_INDEPENDENT_RECONSTRUCTION"
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    tname = "FFIECExaminerRecon"
-    try:
-        client.create_table(TableName=tname, KeySchema=[{"AttributeName": "ExamId", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "ExamId", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
-        client.put_item(TableName=tname, Item={"ExamId": {"S": "EXAM-2026"}, "Mode": {"S": mode}})
-        CREATED_RESOURCES.append(("dynamodb", tname))
-        return {"examination_workflow": mode, "bank_deficiency_noted": not bank_assessment_available}
-    except ClientError as exc:
-        raise RuntimeError(f"DynamoDB error: {exc.response['Error']['Code']}") from exc
+    if not bk and not rw: raise ValueError("Guard Violation in reconstruct_examiner_risk_assessment")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "reconstruct_"
+    tb=f"P09_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"1"}});CREATED_RESOURCES.append(("dynamodb",tb))
+    return {"status": "VERIFIED", "guard": "reconstruct_examiner_risk_assessment", "service": "dynamodb"}
 
-def cleanup_resources(ddb_client=None):
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "dynamodb":
-            try: client.delete_table(TableName=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

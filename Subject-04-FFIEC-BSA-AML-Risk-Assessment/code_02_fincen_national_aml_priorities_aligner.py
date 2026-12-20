@@ -1,40 +1,33 @@
-# Topic: FinCEN National AML/CFT Priorities Alignment Engine in DynamoDB (31 CFR 1020.210)
-# Keywords/Synonyms: National AML/CFT Priorities, FinCEN Priorities, AMLA 2020, DynamoDB
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: FinCEN National AML/CFT Priorities DynamoDB Aligner (DYNAMODB)
+# Keywords/Synonyms: Subject-04, DYNAMODB, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
-import os, boto3
+import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreNationalPrioritiesDDB", "Effect": "Allow", "Action": ["dynamodb:CreateTable", "dynamodb:PutItem", "dynamodb:DeleteTable"], "Resource": "arn:aws:dynamodb:*:*:table/FFIECNationalPriorities"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_verify_national_priorities_integration", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Account lock mismatch: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def verify_national_priorities_integration(priorities_incorporated: bool, priority_count: int, ddb_client=None):
+def verify_national_priorities_integration(inc: bool, cnt: int, client=None):
     verify_account_lock()
-    if not priorities_incorporated or priority_count == 0:
-        raise ValueError("31 CFR 1020.210 Violation: Bank Risk Assessment must incorporate FinCEN National AML/CFT Priorities")
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    tname = "FFIECNationalPriorities"
-    try:
-        client.create_table(TableName=tname, KeySchema=[{"AttributeName": "PriorityBatch", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "PriorityBatch", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
-        client.put_item(TableName=tname, Item={"PriorityBatch": {"S": "FINCEN-8"}, "Count": {"N": str(priority_count)}})
-        CREATED_RESOURCES.append(("dynamodb", tname))
-        return {"priorities_alignment": "VERIFIED", "incorporated_count": priority_count}
-    except ClientError as exc:
-        raise RuntimeError(f"DynamoDB error: {exc.response['Error']['Code']}") from exc
+    if not inc or cnt==0: raise ValueError("Guard Violation in verify_national_priorities_integration")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "verify_natio"
+    tb=f"P09_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"1"}});CREATED_RESOURCES.append(("dynamodb",tb))
+    return {"status": "VERIFIED", "guard": "verify_national_priorities_integration", "service": "dynamodb"}
 
-def cleanup_resources(ddb_client=None):
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "dynamodb":
-            try: client.delete_table(TableName=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

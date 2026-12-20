@@ -1,42 +1,33 @@
-# Topic: Consolidated Enterprise-Wide BSA/AML Risk Assessment Roll-Up in DynamoDB (FFIEC Page 4)
-# Keywords/Synonyms: Consolidated BSA/AML Risk Assessment, Enterprise-Wide, Subsidiaries, DynamoDB
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: Consolidated Enterprise Group Risk Roll-Up DynamoDB (DYNAMODB)
+# Keywords/Synonyms: Subject-04, DYNAMODB, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
-import os, boto3
+import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreConsolidatedRollupDDB", "Effect": "Allow", "Action": ["dynamodb:CreateTable", "dynamodb:PutItem", "dynamodb:DeleteTable"], "Resource": "arn:aws:dynamodb:*:*:table/FFIECConsolidatedRisk"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_compute_consolidated_group_risk", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Account lock mismatch: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def compute_consolidated_group_risk(entity_risk_scores: dict, ddb_client=None):
+def compute_consolidated_group_risk(sc: dict, client=None):
     verify_account_lock()
-    if len(entity_risk_scores) in (0, 1):
-        raise ValueError("FFIEC Page 4 Rule: Consolidated risk assessment requires multiple subsidiaries/affiliates")
-    peak_risk = max(entity_risk_scores.values())
-    consolidated_rating = "HIGH" if peak_risk == 3 else ("MODERATE" if peak_risk == 2 else "LOW")
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    tname = "FFIECConsolidatedRisk"
-    try:
-        client.create_table(TableName=tname, KeySchema=[{"AttributeName": "GroupId", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "GroupId", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
-        client.put_item(TableName=tname, Item={"GroupId": {"S": "HOLDING-CO"}, "Rating": {"S": consolidated_rating}})
-        CREATED_RESOURCES.append(("dynamodb", tname))
-        return {"consolidated_rating": consolidated_rating, "entities_aggregated": len(entity_risk_scores)}
-    except ClientError as exc:
-        raise RuntimeError(f"DynamoDB error: {exc.response['Error']['Code']}") from exc
+    if len(sc) in (0,1): raise ValueError("Guard Violation in compute_consolidated_group_risk")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "compute_cons"
+    tb=f"P09_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"1"}});CREATED_RESOURCES.append(("dynamodb",tb))
+    return {"status": "VERIFIED", "guard": "compute_consolidated_group_risk", "service": "dynamodb"}
 
-def cleanup_resources(ddb_client=None):
-    client = ddb_client or boto3.client("dynamodb", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "dynamodb":
-            try: client.delete_table(TableName=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

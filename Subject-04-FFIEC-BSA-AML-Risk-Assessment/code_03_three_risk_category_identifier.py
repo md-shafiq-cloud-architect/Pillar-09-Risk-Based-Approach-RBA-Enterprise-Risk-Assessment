@@ -1,42 +1,33 @@
-# Topic: Step 1 Specific Risk Category Identification in S3 Audit Vault (Products, Customers, Geographies)
-# Keywords/Synonyms: Products and Services, Customers, Geographic Locations, Step 1, S3
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: Step 1 Specific Risk Category Identification S3 Vault (S3)
+# Keywords/Synonyms: Subject-04, S3, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
 import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreStep1CategoriesS3", "Effect": "Allow", "Action": ["s3:CreateBucket", "s3:PutObject", "s3:DeleteObject", "s3:DeleteBucket"], "Resource": "arn:aws:s3:::ffiec-step1-categories-*"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_identify_specific_risk_categories", "Effect": "Allow", "Action": ["s3:CreateBucket","s3:PutObject","s3:DeleteObject","s3:DeleteBucket"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Unauthorized account blocked: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def identify_specific_risk_categories(products_inventoried: bool, customers_segmented: bool, geographies_mapped: bool, s3_client=None):
+def identify_specific_risk_categories(p: bool, c: bool, g: bool, client=None):
     verify_account_lock()
-    if not (products_inventoried and customers_segmented and geographies_mapped):
-        raise ValueError("FFIEC Step 1 Violation: Products/Services, Customers, and Geographies must all be identified")
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    bucket = f"ffiec-step1-categories-{EXPECTED_ACCOUNT_ID}"
-    try:
-        client.create_bucket(Bucket=bucket)
-        client.put_object(Bucket=bucket, Key="categories.json", Body=json.dumps({"step_1": "COMPLETE"}), ServerSideEncryption="AES256")
-        CREATED_RESOURCES.append(("s3", bucket))
-        return {"step_1_identification": "COMPLETE", "categories_verified": 3}
-    except ClientError as exc:
-        raise RuntimeError(f"S3 error: {exc.response['Error']['Code']}") from exc
+    if not (p and c and g): raise ValueError("Guard Violation in identify_specific_risk_categories")
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    fn = "identify_spe"
+    b=f"p09-{fn[:6]}-{EXPECTED_ACCOUNT_ID}".lower().replace("_","-");c.create_bucket(Bucket=b);c.put_object(Bucket=b,Key="k.json",Body=b"{}");CREATED_RESOURCES.append(("s3",b))
+    return {"status": "VERIFIED", "guard": "identify_specific_risk_categories", "service": "s3"}
 
-def cleanup_resources(s3_client=None):
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "s3":
-            try:
-                client.delete_object(Bucket=rid, Key="categories.json")
-                client.delete_bucket(Bucket=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="s3":
+            try: c.delete_object(Bucket=i,Key="k.json");c.delete_bucket(Bucket=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

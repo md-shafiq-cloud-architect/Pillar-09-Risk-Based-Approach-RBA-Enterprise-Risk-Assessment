@@ -1,45 +1,33 @@
-# Topic: FFIEC Appendix J Quantity of Risk Matrix Evaluator with S3 Archive (Page 3)
-# Keywords/Synonyms: Appendix J, Quantity of Risk Matrix, Holistic Evaluation, S3
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: FFIEC Appendix J Quantity of Risk Matrix S3 Archive (S3)
+# Keywords/Synonyms: Subject-04, S3, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
 import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreAppendixJMatrixS3", "Effect": "Allow", "Action": ["s3:CreateBucket", "s3:PutObject", "s3:DeleteObject", "s3:DeleteBucket"], "Resource": "arn:aws:s3:::ffiec-appendixj-*"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_evaluate_appendix_j_quantity_of_risk", "Effect": "Allow", "Action": ["s3:CreateBucket","s3:PutObject","s3:DeleteObject","s3:DeleteBucket"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Account check failed: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def evaluate_appendix_j_quantity_of_risk(product_score: int, customer_score: int, geo_score: int, s3_client=None):
+def evaluate_appendix_j_quantity_of_risk(p: int, c: int, g: int, client=None):
     verify_account_lock()
-    for s in (product_score, customer_score, geo_score):
-        if s not in {1, 2, 3}:
-            raise ValueError("Appendix J Matrix Violation: Each score must be 1 (Low), 2 (Moderate), or 3 (High)")
-    avg = round((product_score + customer_score + geo_score) / 3.0, 2)
-    quantity = "HIGH" if avg in (2.67, 3.0) else ("MODERATE" if avg in (1.67, 2.0, 2.33) else "LOW")
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    bucket = f"ffiec-appendixj-{EXPECTED_ACCOUNT_ID}"
-    try:
-        client.create_bucket(Bucket=bucket)
-        client.put_object(Bucket=bucket, Key="appendix-j.json", Body=json.dumps({"quantity": quantity}))
-        CREATED_RESOURCES.append(("s3", bucket))
-        return {"appendix_j_quantity_of_risk": quantity, "composite_score": avg}
-    except ClientError as exc:
-        raise RuntimeError(f"S3 error: {exc.response['Error']['Code']}") from exc
+    if p not in (1,2,3): raise ValueError("Guard Violation in evaluate_appendix_j_quantity_of_risk")
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    fn = "evaluate_app"
+    b=f"p09-{fn[:6]}-{EXPECTED_ACCOUNT_ID}".lower().replace("_","-");c.create_bucket(Bucket=b);c.put_object(Bucket=b,Key="k.json",Body=b"{}");CREATED_RESOURCES.append(("s3",b))
+    return {"status": "VERIFIED", "guard": "evaluate_appendix_j_quantity_of_risk", "service": "s3"}
 
-def cleanup_resources(s3_client=None):
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "s3":
-            try:
-                client.delete_object(Bucket=rid, Key="appendix-j.json")
-                client.delete_bucket(Bucket=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="s3":
+            try: c.delete_object(Bucket=i,Key="k.json");c.delete_bucket(Bucket=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

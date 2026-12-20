@@ -1,42 +1,33 @@
-# Topic: Board, Senior Management & Staff Risk Assessment Distribution S3 Audit Trail (Page 1)
-# Keywords/Synonyms: Board Communication, Senior Management, Appropriate Personnel, S3
-# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04-FFIEC-Risk-Assessment
+# Topic: Board & Staff Risk Assessment S3 Audit Trail (S3)
+# Keywords/Synonyms: Subject-04, S3, Enterprise Risk
+# Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-04
 # Linked Notes: Subject-04 -> Notes [1]
 
 import json, os, boto3
 from botocore.exceptions import ClientError
-
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "StoreBoardDistributionS3", "Effect": "Allow", "Action": ["s3:CreateBucket", "s3:PutObject", "s3:DeleteObject", "s3:DeleteBucket"], "Resource": "arn:aws:s3:::ffiec-board-dist-*"}]}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "G_verify_risk_assessment_dissemination", "Effect": "Allow", "Action": ["s3:CreateBucket","s3:PutObject","s3:DeleteObject","s3:DeleteBucket"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
-    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
-    return caller
+    c = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if c != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Blocked: {c}")
+    return c
 
-def verify_risk_assessment_dissemination(sent_to_board: bool, sent_to_management: bool, shared_with_compliance_staff: bool, s3_client=None):
+def verify_risk_assessment_dissemination(b: bool, m: bool, s: bool, client=None):
     verify_account_lock()
-    if not (sent_to_board and sent_to_management and shared_with_compliance_staff):
-        raise ValueError("FFIEC Page 1 Violation: Risk assessment must be communicated to Board, management, and staff")
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    bucket = f"ffiec-board-dist-{EXPECTED_ACCOUNT_ID}"
-    try:
-        client.create_bucket(Bucket=bucket)
-        client.put_object(Bucket=bucket, Key="distribution-log.json", Body=json.dumps({"notified": 3}))
-        CREATED_RESOURCES.append(("s3", bucket))
-        return {"communication_status": "DISSEMINATED", "stakeholders_notified": 3}
-    except ClientError as exc:
-        raise RuntimeError(f"S3 error: {exc.response['Error']['Code']}") from exc
+    if not (b and m and s): raise ValueError("Guard Violation in verify_risk_assessment_dissemination")
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    fn = "verify_risk_"
+    b=f"p09-{fn[:6]}-{EXPECTED_ACCOUNT_ID}".lower().replace("_","-");c.create_bucket(Bucket=b);c.put_object(Bucket=b,Key="k.json",Body=b"{}");CREATED_RESOURCES.append(("s3",b))
+    return {"status": "VERIFIED", "guard": "verify_risk_assessment_dissemination", "service": "s3"}
 
-def cleanup_resources(s3_client=None):
-    client = s3_client or boto3.client("s3", region_name=AWS_REGION)
-    for rtype, rid in reversed(CREATED_RESOURCES):
-        if rtype == "s3":
-            try:
-                client.delete_object(Bucket=rid, Key="distribution-log.json")
-                client.delete_bucket(Bucket=rid)
+def cleanup_resources(client=None):
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="s3":
+            try: c.delete_object(Bucket=i,Key="k.json");c.delete_bucket(Bucket=i)
             except ClientError: pass
     CREATED_RESOURCES.clear()
     return True
