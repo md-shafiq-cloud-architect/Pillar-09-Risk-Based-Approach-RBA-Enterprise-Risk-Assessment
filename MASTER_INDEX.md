@@ -32,3 +32,18 @@
 | Subject-02-FATF-Virtual-Assets-VASPs-R15-2026-Update | `code_13_offshore_vasp_nested_account_detector.py` | `[6, 10, 11]` | Offshore VASP (oVASP) & Disguised Nested Bank On/Off-Ramp Account Detector (July 2026) |
 | Subject-02-FATF-Virtual-Assets-VASPs-R15-2026-Update | `code_14_pig_butchering_dprk_crosschain_guard.py` | `[10, 11]` | Pig-Butchering Scam, DPRK Cyber Theft & Deepfake Onboarding Guard (July 2026) |
 | Subject-02-FATF-Virtual-Assets-VASPs-R15-2026-Update | `code_15_vasp_supervisor_cyber_alert_bridge.py` | `[8, 9, 11]` | Cross-Border VASP Supervisor Cyber Alert & Prohibition Jurisdiction Compliance Gate (Part Six) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_01_mandatory_banking_rba_non_zero_failure.py` | `[1, 2]` | Mandatory Banking RBA, Non-Zero-Failure Principle & Minimum SDD Floor |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_02_prescriptive_vs_flexible_rba_selector.py` | `[1]` | Prescriptive vs Flexible RBA Implementation Selector by Sector Maturity (Section I-D) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_03_financial_inclusion_proven_low_risk_sdd.py` | `[1, 2]` | Financial Inclusion Proven Low-Risk SDD Gate (FATF Banking Guidance & June 2025 Update) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_04_four_banking_business_line_risk_scorer.py` | `[2]` | Four Banking Business Line Risk Profiler (Retail, Corporate, Wealth, Correspondent - Box 2) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_05_offshore_trust_private_banking_bo_gate.py` | `[2]` | Private Banking & Offshore Trust Beneficial Ownership Unmasking Gate (Section III) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_06_tiered_transaction_monitoring_router.py` | `[2]` | Tiered Transaction Monitoring Router (Daily Manual for High-Risk vs Automated - Box 5) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_07_cross_border_banking_group_aml_lock.py` | `[2, 5]` | Cross-Border Banking Group-Wide AML/CFT Control & BCBS Supervisor Info-Sharing Lock |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_08_board_risk_appetite_de_risking_guard.py` | `[2, 3]` | Board Risk Appetite Unacceptable-Risk Rejection vs Anti-De-Risking Guard (Box 6) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_09_staff_vetting_whistleblowing_shield.py` | `[3]` | Pre-Employment Staff Integrity Vetting & Confidential Whistleblowing Shield (Box 7) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_10_bafin_12_cell_risk_control_matrix.py` | `[3]` | Germany BaFin 12-Cell Supervisory Risk & Prevention Matrix Engine (1A to 3D) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_11_mas_impact_risk_four_bucket_tiering.py` | `[3]` | Singapore MAS Impact & ML/TF Risk Four-Bucket Supervisory Tiering Engine |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_12_dnb_macro_meso_micro_trend_engine.py` | `[3, 4]` | Netherlands DNB Macro/Meso/Micro Trend Analysis & Four-Level Intensity Router |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_13_supervisory_frequency_cycle_scheduler.py` | `[4]` | Risk-Based Supervisory Examination Cycle Scheduler (US FBA / UK FCA SAMLP / AUSTRAC) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_14_bafin_full_size_6month_audit_trigger.py` | `[4]` | BaFin Full-Size 6-Month New Customer File Audit Escalation Trigger (Annex 1 Page 40) |
+| Subject-03-FATF-RBA-Guidance-The-Banking-Sector | `code_15_basel_core_principles_2024_bcp29_gate.py` | `[5]` | Basel Core Principles (BCBS April 2024 Revision — BCP 29 Abuse of Financial Services) Gate |
