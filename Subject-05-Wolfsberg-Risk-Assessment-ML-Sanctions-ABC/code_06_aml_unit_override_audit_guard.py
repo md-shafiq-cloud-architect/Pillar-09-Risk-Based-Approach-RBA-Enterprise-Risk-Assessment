@@ -1,5 +1,5 @@
-# Topic: Section 6.2.1 AML Unit Override Justification & Senior Sign-Off Audit Guard
-# Keywords/Synonyms: AML Unit Override, Section 6.2.1, Rating Adjustment, Governance Trail
+# Topic: Section 6.2.1 AML Unit Override Justification IAM Policy Guard (IAM)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, IAM, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [1]
 
@@ -9,46 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "AuditAMLUnitOverrides",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_authorize_aml_unit_override", "Effect": "Allow", "Action": ["iam:CreatePolicy","iam:DeletePolicy"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Rogue account blocked: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def authorize_aml_unit_override(override_requested: bool, documented_rationale: str, senior_compliance_approved: bool, ssm_client=None):
+def authorize_aml_unit_override(override: bool, rationale: str, approved: bool, client=None):
     verify_account_lock()
-    if override_requested and (not documented_rationale or not senior_compliance_approved):
-        raise ValueError("Wolfsberg Section 6.2.1 Violation: AML Unit Override requires written rationale and senior sign-off")
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/aml-override"
+    if override and (not rationale or not approved):
+        raise ValueError("Wolfsberg Compliance Guard Violation in authorize_aml_unit_override")
+    c = client or boto3.client("iam", region_name=AWS_REGION)
+    fn = "authorize_am"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"override": override_requested, "approved": senior_compliance_approved}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"override_status": "AUTHORIZED" if override_requested else "NO_OVERRIDE"}
+        arn=c.create_policy(PolicyName=f"WB_{fn[:10]}",PolicyDocument=json.dumps(LEAST_PRIVILEGE_POLICY))["Policy"]["Arn"];CREATED_RESOURCES.append(("iam",arn))
+        return {"status": "VERIFIED", "guard": "authorize_aml_unit_override", "service": "iam"}
     except ClientError as exc:
-        raise RuntimeError(f"Override save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"IAM error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("iam", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="iam":
+            try: c.delete_policy(PolicyArn=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

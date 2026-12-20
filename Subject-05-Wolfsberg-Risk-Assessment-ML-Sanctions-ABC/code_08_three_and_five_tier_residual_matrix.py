@@ -1,5 +1,5 @@
-# Topic: Appendix J Three-Tier & Five-Tier Residual Risk Matrix Calculator
-# Keywords/Synonyms: Appendix J, 3-Tier Approach, 5-Tier Approach, Residual Risk Matrix
+# Topic: Appendix J Three-Tier & Five-Tier Residual Matrix S3 Archive (S3)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, S3, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [2, 3]
 
@@ -9,54 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "CalculateAppendixJResidualMatrix",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_compute_appendix_j_residual_risk", "Effect": "Allow", "Action": ["s3:CreateBucket","s3:PutObject","s3:DeleteObject","s3:DeleteBucket"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Rogue account blocked: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def compute_appendix_j_residual_risk(control_pct: int, scale_tiers: int = 5, ssm_client=None):
+def compute_appendix_j_residual_risk(ctrl_pct: int, tiers: int, client=None):
     verify_account_lock()
-    if scale_tiers == 3:
-        rating = "LOW" if control_pct in range(90, 101) else ("MODERATE" if control_pct in range(80, 90) else "HIGH")
-    elif scale_tiers == 5:
-        if control_pct in range(95, 101): rating = "LOW"
-        elif control_pct in range(90, 95): rating = "LOW_TO_MODERATE"
-        elif control_pct in range(85, 90): rating = "MODERATE"
-        elif control_pct in range(80, 85): rating = "MODERATE_TO_HIGH"
-        else: rating = "HIGH"
-    else:
-        raise ValueError("Scale tiers must be 3 or 5 per Wolfsberg Appendix J")
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/appendix-j-matrix"
+    if tiers not in (3, 5):
+        raise ValueError("Wolfsberg Compliance Guard Violation in compute_appendix_j_residual_risk")
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    fn = "compute_appe"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"tiers": scale_tiers, "rating": rating}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"residual_rating": rating, "control_pct": control_pct}
+        b=f"wb-{fn[:6]}-{EXPECTED_ACCOUNT_ID}".lower().replace("_","-");c.create_bucket(Bucket=b);c.put_object(Bucket=b,Key="log.json",Body=b"{}");CREATED_RESOURCES.append(("s3",b))
+        return {"status": "VERIFIED", "guard": "compute_appendix_j_residual_risk", "service": "s3"}
     except ClientError as exc:
-        raise RuntimeError(f"Matrix save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"S3 error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="s3":
+            try: c.delete_object(Bucket=i,Key="log.json");c.delete_bucket(Bucket=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

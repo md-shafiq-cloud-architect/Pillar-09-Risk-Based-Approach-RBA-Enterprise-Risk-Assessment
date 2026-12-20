@@ -1,5 +1,5 @@
-# Topic: In-Progress / Future Remediation Credit Prohibition Gate (Wolfsberg Section 6.2)
-# Keywords/Synonyms: Future Remediation, Planned Controls, Residual Risk Integrity, Section 6.2
+# Topic: In-Progress Future Remediation Credit Prohibition EventBridge Guard (EVENTS)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, EVENTS, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [1]
 
@@ -9,46 +9,27 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "BlockPrematureRemediationCredit",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_validate_control_maturity_cutoff", "Effect": "Allow", "Action": ["events:PutEvents"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Account lock failed: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def validate_control_maturity_cutoff(control_fully_operational: bool, claimed_in_current_cycle: bool, ssm_client=None):
+def validate_control_maturity_cutoff(operational: bool, claimed: bool, client=None):
     verify_account_lock()
-    if claimed_in_current_cycle and not control_fully_operational:
-        raise ValueError("Wolfsberg Section 6.2 Violation: In-progress or planned remediation cannot reduce current Residual Risk")
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/remediation-cutoff"
+    if claimed and not operational:
+        raise ValueError("Wolfsberg Compliance Guard Violation in validate_control_maturity_cutoff")
+    c = client or boto3.client("events", region_name=AWS_REGION)
+    fn = "validate_con"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"operational": control_fully_operational}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"cutoff_status": "ENFORCED", "credited_in_current_cycle": claimed_in_current_cycle}
+        c.put_events(Entries=[{"Source":"wolfsberg.p09","DetailType":fn,"Detail":"{}"}]);CREATED_RESOURCES.append(("events",fn))
+        return {"status": "VERIFIED", "guard": "validate_control_maturity_cutoff", "service": "events"}
     except ClientError as exc:
-        raise RuntimeError(f"Cutoff save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"EVENTS error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("events", region_name=AWS_REGION)
+    pass
     CREATED_RESOURCES.clear()
     return True

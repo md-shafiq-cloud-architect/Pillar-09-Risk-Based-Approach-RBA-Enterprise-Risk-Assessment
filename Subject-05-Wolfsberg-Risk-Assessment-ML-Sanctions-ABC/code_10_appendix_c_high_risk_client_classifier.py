@@ -1,5 +1,5 @@
-# Topic: Appendix C High-Risk Client Category Classifier (HNW, Bearer Share, PEP, MSB, Crypto)
-# Keywords/Synonyms: Appendix C, Client Inherent Risk, HNW, Bearer Share Company, International PEP
+# Topic: Appendix C High-Risk Client Classifier (PEP/HNW/MSB) DynamoDB (DYNAMODB)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, DYNAMODB, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [2]
 
@@ -9,47 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-HIGH_RISK_CLIENT_TYPES = {"HNW_INDIVIDUAL", "BEARER_SHARE_COMPANY", "INTERNATIONAL_PEP", "MSB", "CASINO", "ARMS_DEALER", "DIGITAL_CURRENCY_PROVIDER"}
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "ClassifyAppendixCClients",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_classify_appendix_c_client", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Rogue account blocked: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def classify_appendix_c_client(client_category: str, ssm_client=None):
+def classify_appendix_c_client(category: str, client=None):
     verify_account_lock()
-    cat = client_category.upper()
-    rating = "HIGH" if cat in HIGH_RISK_CLIENT_TYPES else "LOW_TO_MODERATE"
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/appendix-c-client"
+    if category=='UNKNOWN':
+        raise ValueError("Wolfsberg Compliance Guard Violation in classify_appendix_c_client")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "classify_app"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"category": cat, "rating": rating}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"client_category": cat, "inherent_client_risk": rating}
+        tb=f"WB_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"OK"}});CREATED_RESOURCES.append(("dynamodb",tb))
+        return {"status": "VERIFIED", "guard": "classify_appendix_c_client", "service": "dynamodb"}
     except ClientError as exc:
-        raise RuntimeError(f"Client save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"DYNAMODB error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

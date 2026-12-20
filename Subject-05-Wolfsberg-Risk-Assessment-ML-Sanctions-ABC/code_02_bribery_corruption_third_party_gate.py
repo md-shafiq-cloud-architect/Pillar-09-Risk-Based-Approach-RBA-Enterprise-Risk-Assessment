@@ -1,5 +1,5 @@
-# Topic: Bribery & Corruption (ABC 2023) Third-Party Intermediary & Public Official Gate
-# Keywords/Synonyms: Bribery and Corruption, ABC Guidance 2023, Third-Party Agents, Public Officials
+# Topic: Bribery & Corruption (ABC 2023) Third-Party S3 Audit Vault (S3)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, S3, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [1]
 
@@ -9,48 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "EnforceWolfsbergABCGate",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_validate_abc_third_party_risk", "Effect": "Allow", "Action": ["s3:CreateBucket","s3:PutObject","s3:DeleteObject","s3:DeleteBucket"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Account lock mismatch: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def validate_abc_third_party_risk(uses_third_party_agent: bool, agent_dd_passed: bool, public_official_gift_logged: bool, ssm_client=None):
+def validate_abc_third_party_risk(agent: bool, dd_ok: bool, gift_ok: bool, client=None):
     verify_account_lock()
-    if uses_third_party_agent and not agent_dd_passed:
-        raise ValueError("Wolfsberg ABC 2023 Violation: Third-party intermediary requires enhanced anti-bribery due diligence")
-    if not public_official_gift_logged:
-        raise ValueError("Wolfsberg Q5 Violation: Gifts/hospitality involving public officials must be logged and vetted")
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/abc-gate"
+    if (agent and not dd_ok) or not gift_ok:
+        raise ValueError("Wolfsberg Compliance Guard Violation in validate_abc_third_party_risk")
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    fn = "validate_abc"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"abc_compliant": True}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"abc_status": "VERIFIED", "intermediary_cleared": True}
+        b=f"wb-{fn[:6]}-{EXPECTED_ACCOUNT_ID}".lower().replace("_","-");c.create_bucket(Bucket=b);c.put_object(Bucket=b,Key="log.json",Body=b"{}");CREATED_RESOURCES.append(("s3",b))
+        return {"status": "VERIFIED", "guard": "validate_abc_third_party_risk", "service": "s3"}
     except ClientError as exc:
-        raise RuntimeError(f"ABC save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"S3 error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("s3", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="s3":
+            try: c.delete_object(Bucket=i,Key="log.json");c.delete_bucket(Bucket=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

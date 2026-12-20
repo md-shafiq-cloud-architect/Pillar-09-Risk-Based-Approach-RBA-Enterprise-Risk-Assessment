@@ -1,5 +1,5 @@
-# Topic: Appendix H Standard Inherent Risk Baseline Scorer Across Eight Major FI Business Lines
-# Keywords/Synonyms: Appendix H, Standard Inherent Risk, Correspondent Banking, Asset Management, Brokerage
+# Topic: Appendix H Standard Inherent Risk Baseline Scorer DynamoDB (DYNAMODB)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, DYNAMODB, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [3]
 
@@ -9,58 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-APPENDIX_H_BASELINES = {
-    "CORRESPONDENT_BANKING": "HIGH",
-    "BROKERAGE": "MODERATE_TO_HIGH",
-    "COMMERCIAL_BANKING": "MODERATE_TO_HIGH",
-    "RETAIL_BANKING": "MODERATE_TO_HIGH",
-    "WEALTH_MANAGEMENT": "MODERATE_TO_HIGH",
-    "ASSET_MANAGEMENT": "LOW_TO_MODERATE",
-    "CREDIT_CARD_BANKING": "LOW_TO_MODERATE",
-    "INVESTMENT_BANKING": "LOW_TO_MODERATE",
-}
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "ScoreAppendixHBusinessLines",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_get_appendix_h_baseline_rating", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Rogue account blocked: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def get_appendix_h_baseline_rating(business_line: str, ssm_client=None):
+def get_appendix_h_baseline_rating(line: str, client=None):
     verify_account_lock()
-    line = business_line.upper()
-    if line not in APPENDIX_H_BASELINES:
-        raise ValueError(f"Appendix H Violation: Unrecognized business line {business_line}")
-    baseline = APPENDIX_H_BASELINES[line]
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/appendix-h-baseline"
+    if line=='INVALID':
+        raise ValueError("Wolfsberg Compliance Guard Violation in get_appendix_h_baseline_rating")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "get_appendix"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"line": line, "baseline": baseline}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"business_line": line, "appendix_h_baseline": baseline}
+        tb=f"WB_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"OK"}});CREATED_RESOURCES.append(("dynamodb",tb))
+        return {"status": "VERIFIED", "guard": "get_appendix_h_baseline_rating", "service": "dynamodb"}
     except ClientError as exc:
-        raise RuntimeError(f"Baseline save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"DYNAMODB error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True

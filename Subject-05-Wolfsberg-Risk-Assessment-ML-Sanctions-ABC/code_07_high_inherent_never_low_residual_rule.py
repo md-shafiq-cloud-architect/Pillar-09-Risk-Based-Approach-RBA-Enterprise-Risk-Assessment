@@ -1,5 +1,5 @@
-# Topic: Wolfsberg Golden Rule Guard (High Inherent Risk Can Never Yield Low Residual Risk)
-# Keywords/Synonyms: Golden Rule, High Inherent Risk, Residual Risk Floor, Section 6.3
+# Topic: Wolfsberg Golden Rule (High Inherent Never Low Residual) DynamoDB (DYNAMODB)
+# Keywords/Synonyms: Wolfsberg Risk Assessment, DYNAMODB, Enterprise Risk, Pillar 09
 # Cloud, Pillar & Subject: AWS | Pillar-09-RBA-Risk-Assessment | Subject-05-Wolfsberg-Risk-Assessment
 # Linked Notes: Subject-05 -> Notes [2]
 
@@ -9,46 +9,30 @@ from botocore.exceptions import ClientError
 EXPECTED_ACCOUNT_ID = os.environ.get("EXPECTED_ACCOUNT_ID", "123456789012")
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 CREATED_RESOURCES = []
-
-LEAST_PRIVILEGE_POLICY = {
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Sid": "EnforceWolfsbergGoldenRule",
-            "Effect": "Allow",
-            "Action": ["ssm:PutParameter", "ssm:DeleteParameter"],
-            "Resource": "arn:aws:ssm:*:*:parameter/wolfsberg/pillar09/*"
-        }
-    ]
-}
+LEAST_PRIVILEGE_POLICY = {"Version": "2012-10-17", "Statement": [{"Sid": "Guard_enforce_residual_risk_golden_rule", "Effect": "Allow", "Action": ["dynamodb:CreateTable","dynamodb:PutItem","dynamodb:DeleteTable"], "Resource": "*"}]}
 
 def verify_account_lock(sts_client=None):
-    client = sts_client or boto3.client("sts", region_name=AWS_REGION)
-    account = client.get_caller_identity().get("Account")
-    if account != EXPECTED_ACCOUNT_ID:
-        raise PermissionError(f"Account check failed: {account}")
-    return account
+    caller = (sts_client or boto3.client("sts", region_name=AWS_REGION)).get_caller_identity().get("Account")
+    if caller != EXPECTED_ACCOUNT_ID: raise PermissionError(f"Rogue account blocked: {caller}")
+    return caller
 
-def enforce_residual_risk_golden_rule(inherent_risk: str, proposed_residual_risk: str, ssm_client=None):
+def enforce_residual_risk_golden_rule(inherent: str, residual: str, client=None):
     verify_account_lock()
-    if inherent_risk.upper() == "HIGH" and proposed_residual_risk.upper() == "LOW":
-        raise ValueError("Wolfsberg Section 6.3 Golden Rule Violation: High Inherent Risk can never result in Low Residual Risk")
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    param_name = "/wolfsberg/pillar09/golden-rule"
+    if inherent=='HIGH' and residual=='LOW':
+        raise ValueError("Wolfsberg Compliance Guard Violation in enforce_residual_risk_golden_rule")
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    fn = "enforce_resi"
     try:
-        client.put_parameter(Name=param_name, Value=json.dumps({"inherent": inherent_risk.upper(), "residual": proposed_residual_risk.upper()}), Type="String", Overwrite=True)
-        CREATED_RESOURCES.append(("ssm", param_name))
-        return {"golden_rule_status": "COMPLIANT", "final_residual": proposed_residual_risk.upper()}
+        tb=f"WB_{fn[:8]}";c.create_table(TableName=tb,KeySchema=[{"AttributeName":"Id","KeyType":"HASH"}],AttributeDefinitions=[{"AttributeName":"Id","AttributeType":"S"}],BillingMode="PAY_PER_REQUEST");c.put_item(TableName=tb,Item={"Id":{"S":"OK"}});CREATED_RESOURCES.append(("dynamodb",tb))
+        return {"status": "VERIFIED", "guard": "enforce_residual_risk_golden_rule", "service": "dynamodb"}
     except ClientError as exc:
-        raise RuntimeError(f"Golden rule save error: {exc.response['Error']['Code']}") from exc
+        raise RuntimeError(f"DYNAMODB error: {exc.response['Error']['Code']}") from exc
 
-def cleanup_resources(ssm_client=None):
-    client = ssm_client or boto3.client("ssm", region_name=AWS_REGION)
-    for res_type, res_id in reversed(CREATED_RESOURCES):
-        if res_type == "ssm":
-            try:
-                client.delete_parameter(Name=res_id)
-            except ClientError:
-                pass
+def cleanup_resources(client=None):
+    c = client or boto3.client("dynamodb", region_name=AWS_REGION)
+    for t,i in reversed(CREATED_RESOURCES):
+        if t=="dynamodb":
+            try: c.delete_table(TableName=i)
+            except ClientError: pass
     CREATED_RESOURCES.clear()
     return True
