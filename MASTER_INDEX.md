@@ -62,3 +62,18 @@
 | Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_13_board_risk_assessment_communication_audit.py` | `[1]` | Board, Senior Management & Appropriate Personnel Risk Assessment Communication Lock |
 | Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_14_consolidated_enterprise_group_risk_rollup.py` | `[1]` | Consolidated Enterprise-Wide BSA/AML Risk Assessment Roll-Up Engine (FFIEC Page 4) |
 | Subject-04-FFIEC-BSA-AML-Risk-Assessment | `code_15_subsidiary_cross_entity_risk_contagion_guard.py` | `[1]` | Subsidiary Cross-Entity ML/TF Risk Contagion & Shared Customer Exposure Guard (Page 4) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_01_consequential_risk_governance_lock.py` | `[1]` | Wolfsberg Annual Consequential Risk Assessment & Senior Management Ownership Lock |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_02_bribery_corruption_third_party_gate.py` | `[1]` | Bribery & Corruption (ABC 2023) Third-Party Intermediary & Public Official Gate |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_03_phase1_five_inherent_risk_scorer.py` | `[1, 3]` | Phase 1 Five-Category Weighted Inherent Risk Assessment Engine (Appendix I) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_04_phase2_twelve_control_effectiveness.py` | `[1, 3]` | Phase 2 Twelve-Domain Internal Control Effectiveness Scorer (Appendix I & Effectiveness) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_05_future_remediation_credit_blocker.py` | `[1]` | In-Progress / Future Remediation Credit Prohibition Gate (Wolfsberg Section 6.2) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_06_aml_unit_override_audit_guard.py` | `[1]` | Section 6.2.1 AML Unit Override Justification & Senior Sign-Off Audit Guard |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_07_high_inherent_never_low_residual_rule.py` | `[2]` | Wolfsberg Golden Rule Guard (High Inherent Risk Can Never Yield Low Residual Risk) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_08_three_and_five_tier_residual_matrix.py` | `[2, 3]` | Appendix J Three-Tier & Five-Tier Residual Risk Matrix Calculator |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_09_risk_appetite_too_big_to_jail_gate.py` | `[2]` | Residual Risk vs Risk Appetite & Criminal Liability ("No Too Big To Jail") Gate |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_10_appendix_c_high_risk_client_classifier.py` | `[2]` | Appendix C High-Risk Client Category Classifier (HNW, Bearer Share, PEP, MSB, Crypto) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_11_appendix_d_correspondent_nested_guard.py` | `[2]` | Appendix D High-Risk Products Guard (Correspondent, Payable-Through, Nested, Smurfing) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_12_appendix_e_unsolicited_walkin_channel.py` | `[2]` | Appendix E Delivery Channel Risk Scorer (Unsolicited Walk-Ins & Non-Face-to-Face) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_13_appendix_f_country_tax_evasion_scorer.py` | `[3]` | Appendix F & Country Risk FAQs Four-Tier Geography & Tax Evasion Risk Evaluator |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_14_appendix_g_qualitative_it_turnover.py` | `[3]` | Appendix G Other Qualitative Risk Detector (IT Integration, AML Staff Turnover, Offshoring) |
+| Subject-05-Wolfsberg-Risk-Assessment-ML-Sanctions-ABC | `code_15_appendix_h_business_line_baseline.py` | `[3]` | Appendix H Standard Inherent Risk Baseline Scorer Across Eight Major FI Business Lines |
